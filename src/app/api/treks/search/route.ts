@@ -31,17 +31,45 @@ export async function GET(request: NextRequest) {
     // Initialize database connection
     const sql = neon(process.env.DATABASE_URL!);
     
-    // Search for treks with name containing the query (case-insensitive)
-    const searchPattern = `%${query.trim()}%`;
-    
+    // Names that contain the query come first, as before. Then names that are
+    // close to it, so a misspelling still finds the trek ("Bramhatal" finds
+    // Brahmatal), using pg_trgm: words are cut into 3-letter pieces and scored
+    // by how many they share. Spaces are ignored ("harkidun" finds Har Ki Dun).
+    // word_similarity scores the query against the best-matching part of the
+    // name, so a misspelt half word ("kuwari") still finds "Kuari Pass".
+    // Queries under 3 letters only use the "contains" match: fuzzy is noise there.
+    //
+    // A close match must score at least MIN_SCORE, and at least NEAR_BEST of
+    // the best score: a shared word like "pass" or "kund" alone gives about
+    // 0.33-0.45, so "kauri pass" finds Kuari Pass (0.55) without every other
+    // pass (0.45), and "roopkund" does not offer Beas Kund (tried in Neon,
+    // 2026-11-28).
+    const MIN_SCORE = 0.4;
+    const NEAR_BEST = 0.85;
+    const q = query.trim().toLowerCase();
+    const qNoSpaces = q.replace(/\s+/g, '');
+    const searchPattern = `%${q}%`;
+    const noSpacesPattern = `%${qNoSpaces}%`;
+
     const treks = await sql`
-      SELECT
-        id, name, location, distance, elevation,
-        bounding_box, coordinate_url, image_url,
-        poi_url, poi_updated_at, routes_url, routes_updated_at, details_url, created_at
-      FROM treks
-      WHERE name ILIKE ${searchPattern}
-      ORDER BY name ASC
+      SELECT * FROM (
+        SELECT *, max(score) OVER () AS best FROM (
+          SELECT
+            id, name, location, distance, elevation,
+            bounding_box, coordinate_url, image_url,
+            poi_url, poi_updated_at, routes_url, routes_updated_at, details_url, created_at,
+            (name ILIKE ${searchPattern}
+              OR replace(lower(name), ' ', '') LIKE ${noSpacesPattern}) AS contains,
+            greatest(
+              similarity(replace(lower(name), ' ', ''), ${qNoSpaces}),
+              word_similarity(${q}, lower(name))
+            ) AS score
+          FROM treks
+        ) s
+      ) t
+      WHERE contains
+        OR (${qNoSpaces.length} >= 3 AND score >= ${MIN_SCORE} AND score >= ${NEAR_BEST} * best)
+      ORDER BY contains DESC, score DESC, name ASC
     `;
     
     // Transform the results to ensure proper typing
