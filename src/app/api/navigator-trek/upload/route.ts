@@ -138,7 +138,23 @@ export async function POST(request: NextRequest) {
     // Now the points are read straight out of the request body by Postgres
     // (jsonb_to_recordset, keys as the app sends them), and the delete and the
     // insert commit together - a failed upload leaves the old points in place.
+    //
+    // A request replaces only the points within its own time range, first to
+    // last timestamp. Apps from 2026-12-10 send a long hike in chunks: each
+    // chunk replaces its own stretch, so chunks can be re-sent, in any order,
+    // without doubling or losing points. Older apps send the whole hike, whose
+    // range covers every point: replaced whole, as before.
     const points = navigatorTrek.points ?? [];
+    let firstTs = 0;
+    let lastTs = 0;
+    if (points.length > 0) {
+      firstTs = points[0].timestamp;
+      lastTs = points[0].timestamp;
+      for (const p of points) {
+        if (p.timestamp < firstTs) firstTs = p.timestamp;
+        if (p.timestamp > lastTs) lastTs = p.timestamp;
+      }
+    }
     const queries = [
       sql`
         INSERT INTO navigator_treks (
@@ -157,8 +173,12 @@ export async function POST(request: NextRequest) {
       `,
     ];
     if (points.length > 0) {
-      // Delete existing points for this trek (in case of re-upload)
-      queries.push(sql`DELETE FROM points WHERE navigator_trek_id = ${navigatorTrek.id}`);
+      // Delete the points this request replaces (in case of re-upload)
+      queries.push(sql`
+        DELETE FROM points
+        WHERE navigator_trek_id = ${navigatorTrek.id}
+          AND timestamp BETWEEN ${firstTs} AND ${lastTs}
+      `);
       queries.push(sql`
         INSERT INTO points (
           navigator_trek_id, lat, lon, timestamp, alt_gps, alt_baro,
