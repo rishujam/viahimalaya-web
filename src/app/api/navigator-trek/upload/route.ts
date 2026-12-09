@@ -52,9 +52,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // Parse request body
-    const body = await request.json();
-    const navigatorTrek: NavigatorTrek = body;
+    // Parse request body. The raw text is kept: the points go to Postgres as
+    // this same JSON, so a long hike is not serialised a second time.
+    const rawBody = await request.text();
+    let navigatorTrek: NavigatorTrek;
+    try {
+      navigatorTrek = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid JSON body' },
+        { status: 400 }
+      );
+    }
 
     // Validate required fields
     if (!navigatorTrek.id || !navigatorTrek.user || !navigatorTrek.trekId) {
@@ -122,60 +131,55 @@ export async function POST(request: NextRequest) {
     // Initialize database connection
     const sql = neon(process.env.DATABASE_URL!);
 
-    // Insert navigator_trek record
-    const navigatorTrekResult = await sql`
-      INSERT INTO navigator_treks (
-        id, user_id, trek_id, created_at
-      ) VALUES (
-        ${navigatorTrek.id},
-        ${navigatorTrek.user},
-        ${navigatorTrek.trekId},
-        NOW()
-      )
-      ON CONFLICT (id) DO UPDATE SET
-        user_id = EXCLUDED.user_id,
-        trek_id = EXCLUDED.trek_id,
-        updated_at = NOW()
-      RETURNING id
-    `;
+    // One transaction, one round trip, whatever the hike's length. Points used
+    // to go in one query each, and Cloudflare Workers allow about 50 database
+    // calls a request: the 49th failed, so no hike kept more than 48 points and
+    // the app re-sent every hike on every sync (HANDOFF section 53 item 13).
+    // Now the points are read straight out of the request body by Postgres
+    // (jsonb_to_recordset, keys as the app sends them), and the delete and the
+    // insert commit together - a failed upload leaves the old points in place.
+    const points = navigatorTrek.points ?? [];
+    const queries = [
+      sql`
+        INSERT INTO navigator_treks (
+          id, user_id, trek_id, created_at
+        ) VALUES (
+          ${navigatorTrek.id},
+          ${navigatorTrek.user},
+          ${navigatorTrek.trekId},
+          NOW()
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          user_id = EXCLUDED.user_id,
+          trek_id = EXCLUDED.trek_id,
+          updated_at = NOW()
+        RETURNING id
+      `,
+    ];
+    if (points.length > 0) {
+      // Delete existing points for this trek (in case of re-upload)
+      queries.push(sql`DELETE FROM points WHERE navigator_trek_id = ${navigatorTrek.id}`);
+      queries.push(sql`
+        INSERT INTO points (
+          navigator_trek_id, lat, lon, timestamp, alt_gps, alt_baro,
+          accuracy_h, accuracy_v, speed, bearing, battery,
+          raw_sensors, created_at
+        )
+        SELECT
+          ${navigatorTrek.id}, p.lat, p.lon, p."timestamp", p."altGps", p."altBaro",
+          p."accuracyH", p."accuracyV", p.speed, p.bearing, p.battery,
+          NULLIF(p."rawSensors", 'null'::jsonb), NOW()
+        FROM jsonb_to_recordset((${rawBody}::jsonb) -> 'points') AS p(
+          lat float8, lon float8, "timestamp" bigint, "altGps" float8, "altBaro" float8,
+          "accuracyH" float8, "accuracyV" float8, speed float8, bearing float8,
+          battery int, "rawSensors" jsonb
+        )
+      `);
+    }
+    const [navigatorTrekResult] = await sql.transaction(queries);
 
     const insertedTrekId = navigatorTrekResult[0].id;
-
-    // Insert points if provided
-    let insertedPointsCount = 0;
-    if (navigatorTrek.points && navigatorTrek.points.length > 0) {
-      // Delete existing points for this trek (in case of re-upload)
-      await sql`DELETE FROM points WHERE navigator_trek_id = ${insertedTrekId}`;
-
-      // Insert points individually (simpler and more reliable)
-      for (const point of navigatorTrek.points) {
-        const rawSensorsJson = point.rawSensors ? JSON.stringify(point.rawSensors) : null;
-
-        await sql`
-          INSERT INTO points (
-            navigator_trek_id, lat, lon, timestamp, alt_gps, alt_baro,
-            accuracy_h, accuracy_v, speed, bearing, battery,
-            raw_sensors, created_at
-          ) VALUES (
-            ${insertedTrekId},
-            ${point.lat},
-            ${point.lon},
-            ${point.timestamp},
-            ${point.altGps ?? null},
-            ${point.altBaro ?? null},
-            ${point.accuracyH ?? null},
-            ${point.accuracyV ?? null},
-            ${point.speed ?? null},
-            ${point.bearing ?? null},
-            ${point.battery ?? null},
-            ${rawSensorsJson}::jsonb,
-            NOW()
-          )
-        `;
-
-        insertedPointsCount++;
-      }
-    }
+    const insertedPointsCount = points.length;
 
     // Return success response
     return NextResponse.json(
