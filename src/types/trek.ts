@@ -7,6 +7,9 @@
  */
 export type ElevationSample = [number, number, number];
 
+/** Why a search returned a trek: its name, one of its tags, its location, or a stop along it. */
+export type TrekMatch = 'name' | 'tag' | 'location' | 'place';
+
 export interface Trek {
   id: string;
   name: string;
@@ -36,4 +39,8 @@ export interface Trek {
    */
   elevation_profile?: ElevationSample[] | null;
   created_at: string;
+  /** Search only: what the query matched. Old apps ignore it. */
+  match?: TrekMatch;
+  /** Search only, when match is 'place': the stop that matched, lower case. */
+  matched_place?: string | null;
 }
