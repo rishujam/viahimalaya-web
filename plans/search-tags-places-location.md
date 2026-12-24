@@ -1,6 +1,6 @@
 # Search: tags, places along the trek, and location
 
-Status: plan, not started. Written 2026-12-13.
+Status: live 2026-12-13 (migration 010, tags, places, search deployed). App logging fix waits for the next release.
 
 ## Why
 

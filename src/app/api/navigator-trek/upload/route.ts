@@ -155,19 +155,33 @@ export async function POST(request: NextRequest) {
         if (p.timestamp > lastTs) lastTs = p.timestamp;
       }
     }
+    // Which app sent the hike (headers from app builds after 23; older apps send
+    // none and the columns stay null). It is the version that uploaded, which is
+    // nearly always the one that recorded. Kept from the first upload: a later
+    // chunk, or a retry after an app update, does not change it.
+    const versionHeader = request.headers.get('X-App-Version');
+    const parsedVersion = versionHeader && /^\d{1,7}$/.test(versionHeader) ? Number(versionHeader) : null;
+    const appVersion = parsedVersion && parsedVersion > 0 ? parsedVersion : null;
+    const platformHeader = request.headers.get('X-Platform')?.toLowerCase();
+    const platform = platformHeader === 'android' || platformHeader === 'ios' ? platformHeader : null;
+
     const queries = [
       sql`
         INSERT INTO navigator_treks (
-          id, user_id, trek_id, created_at
+          id, user_id, trek_id, created_at, app_version, platform
         ) VALUES (
           ${navigatorTrek.id},
           ${navigatorTrek.user},
           ${navigatorTrek.trekId},
-          NOW()
+          NOW(),
+          ${appVersion},
+          ${platform}
         )
         ON CONFLICT (id) DO UPDATE SET
           user_id = EXCLUDED.user_id,
           trek_id = EXCLUDED.trek_id,
+          app_version = COALESCE(navigator_treks.app_version, EXCLUDED.app_version),
+          platform = COALESCE(navigator_treks.platform, EXCLUDED.platform),
           updated_at = NOW()
         RETURNING id
       `,
