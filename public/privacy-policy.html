@@ -174,14 +174,14 @@
         <h2>1. Information We Collect</h2>
         
         <h3>1.1 Personal Information</h3>
-        <p>When you sign in to ViaHimalaya using Google Sign-In, we collect:</p>
+        <p>When you sign in to ViaHimalaya using Google Sign-In, or Sign in with Apple on iPhone, we collect:</p>
         <ul>
-            <li><strong>Email address</strong> - Used for account identification and authentication, and stored with the trek paths and messages you send us (see 1.2 and 1.6)</li>
+            <li><strong>Email address</strong> - Used for account identification and authentication, and stored with the trek paths and messages you send us (see 1.2 and 1.6). If you choose Hide My Email with Sign in with Apple, this is the private relay address Apple gives us, not your real email address</li>
             <li><strong>Name</strong> - Displayed in your profile</li>
-            <li><strong>Profile picture</strong> - Displayed in your profile</li>
+            <li><strong>Profile picture</strong> - Displayed in your profile (Google Sign-In only)</li>
             <li><strong>User ID</strong> - A unique identifier that Firebase Authentication assigns to your account</li>
         </ul>
-        <p>This information is provided by Google through Firebase Authentication. We use it to sign you in, to display your profile, and to link the data described in this policy to your account.</p>
+        <p>This information is provided by Google, or by Apple, through Firebase Authentication. Apple shares your name only the first time you sign in, and only if you choose to. We use it to sign you in, to display your profile, and to link the data described in this policy to your account.</p>
 
         <h3>1.2 Location Data</h3>
         <p>While the App is open, it uses your device's precise location to show where you are on the map. On Android the location comes from Google Play services; on iPhone it comes from Apple's Location Services. When you tap Start Hike on a trek, the App keeps recording your location until you tap Stop, even if the screen is off or you switch to another app. For the whole recording, the trek name, your progress and a Stop button stay visible: in a notification on Android, and in a Live Activity on the Lock Screen and in the Dynamic Island on iPhone, where iOS also shows that the App is using your location.</p>
@@ -308,7 +308,7 @@
         </ul>
 
         <h3>3.3 Places and Photos You Add</h3>
-        <p>The photo, note and position of a place you add can be shown to other users of the App once we have approved it. They are not shown with your name or email address. You can ask us to remove a place at any time (see Section 5.2). By adding a place you agree to our <a href="https://viahimalaya.com/content-terms.html" target="_blank">Content Terms</a>.</p>
+        <p>The photo, note and position of a place you add can be shown to other users of the App once we have approved it. They are not shown with your name or email address. You can ask us to remove a place at any time (see Section 5.3). By adding a place you agree to our <a href="https://viahimalaya.com/content-terms.html" target="_blank">Content Terms</a>.</p>
 
         <h2>4. Data Storage and Security</h2>
         
@@ -323,7 +323,7 @@
         <ul>
             <li><strong>Encryption in Transit:</strong> All data transmitted between your device and our servers uses HTTPS/TLS encryption</li>
             <li><strong>Encryption at Rest:</strong> Sensitive data stored on our servers is encrypted</li>
-            <li><strong>Sign-in:</strong> Handled by Google Sign-In and Firebase Authentication - we never see or store a password</li>
+            <li><strong>Sign-in:</strong> Handled by Google Sign-In or Sign in with Apple, and Firebase Authentication - we never see or store a password</li>
             <li><strong>Access Controls:</strong> Limited access to user data by authorized personnel only</li>
             <li><strong>Regular Security Audits:</strong> Periodic review of security practices</li>
         </ul>
@@ -336,16 +336,21 @@
         
         <h3>5.1 How Long We Keep Your Data</h3>
         <ul>
-            <li><strong>Account Information:</strong> Retained as long as your account is active</li>
-            <li><strong>Recorded Trek Paths and Sensor Data:</strong> Retained on our servers, linked to your email address, until you ask us to delete them</li>
-            <li><strong>Messages You Send Us:</strong> Retained, linked to your email address, until you ask us to delete them</li>
-            <li><strong>Places and Photos You Add:</strong> Retained, linked to your account's user ID, until you ask us to delete them or we remove them</li>
+            <li><strong>Account Information:</strong> Retained as long as your account is active, and deleted when you delete your account</li>
+            <li><strong>Recorded Trek Paths and Sensor Data:</strong> Retained on our servers until you ask us to delete them, including after you delete your account</li>
+            <li><strong>Messages You Send Us:</strong> Retained until you ask us to delete them, including after you delete your account</li>
+            <li><strong>Places and Photos You Add:</strong> Retained until you ask us to delete them or we remove them, including after you delete your account</li>
             <li><strong>Analytics and Crash Data:</strong> Held by Google and kept for the periods set in Google's own policies</li>
             <li><strong>Cached Data:</strong> Local device data is retained until you clear app data or uninstall</li>
         </ul>
 
-        <h3>5.2 Data Deletion</h3>
-        <p>You can request deletion of your data at any time by emailing us at rishuparashar7@gmail.com from the address you signed in with.</p>
+        <h3>5.2 Deleting Your Account</h3>
+        <p>On iPhone you can delete your account inside the App: open <strong>Profile</strong>, tap <strong>Delete account</strong>, and sign in once more to confirm. This immediately deletes your sign-in account (your name, email address and profile picture). If you used Sign in with Apple, we also cancel the App's access to your Apple ID. Downloaded maps stay on your phone until you delete the App.</p>
+
+        <p>Deleting your account does not delete the recorded trek paths, places and photos, or messages you sent us. They are no longer tied to an account you can sign in to, and we keep them to improve trek routes and trail data. If a place you added is shown to other users, it is shown without your name. Analytics and crash data are kept by Google for the periods set in Google's own policies.</p>
+
+        <h3>5.3 Deleting Your Data</h3>
+        <p>To have your remaining data deleted as well, or to delete your account without using the App, email us at rishuparashar7@gmail.com from the address you signed in with.</p>
         
         <p>Upon your request, we will:</p>
         <ul>
@@ -466,7 +471,7 @@
         <div class="summary-box">
             <h3>What We Collect:</h3>
             <ul>
-                <li>Google account info (email, name, photo)</li>
+                <li>Google or Apple account info (email, name, and photo for Google)</li>
                 <li>GPS location, sensor readings and battery level while you record a trek</li>
                 <li>Messages you send us (trek requests and feedback)</li>
                 <li>Photos, notes and positions of places you choose to add</li>
