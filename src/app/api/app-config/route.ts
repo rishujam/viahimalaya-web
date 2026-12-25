@@ -2,6 +2,18 @@ import { NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 
 /**
+ * Rows that differ per platform. The iOS app asks with `?platform=ios` and gets
+ * `banner_ios` and `app_update_ios` under the usual names, so the app reads
+ * `banner` and `app_update` either way. With no platform, or any other value,
+ * the reply is the Android one, as before the parameter existed: installed
+ * Android builds send none. A missing iOS row means that section is off on iOS;
+ * it never falls back to Android's row (`app_update` holds Android versionCodes).
+ * Every other row (`features`) is shared.
+ */
+const PER_PLATFORM = ['banner', 'app_update'];
+const IOS_SUFFIX = '_ios';
+
+/**
  * Remote config, fetched once per app launch.
  *
  * DELIBERATELY UNAUTHENTICATED - see 006_create_app_config.sql for why, and for
@@ -16,7 +28,8 @@ import { neon } from '@neondatabase/serverless';
  * uncached route would put one Neon query on the end of every request anyone
  * cared to send.
  */
-export async function GET() {
+export async function GET(request: Request) {
+  const isIos = new URL(request.url).searchParams.get('platform') === 'ios';
   try {
     const sql = neon(process.env.DATABASE_URL!);
 
@@ -32,8 +45,19 @@ export async function GET() {
     // UPDATE, not a release.
     const config: Record<string, unknown> = {};
     for (const row of rows) {
-      config[row.key as string] = row.value;
+      const key = row.key as string;
+      if (key.endsWith(IOS_SUFFIX)) {
+        // An iOS row: served to iOS under the shared name, never to Android.
+        const base = key.slice(0, -IOS_SUFFIX.length);
+        if (isIos && PER_PLATFORM.includes(base)) config[base] = row.value;
+      } else if (!(isIos && PER_PLATFORM.includes(key))) {
+        config[key] = row.value;
+      }
     }
+    // Tells the iOS app this answer holds the iOS rows. A server from before the
+    // parameter sent Android's app_update to iOS too, so the app acts on an
+    // update row only when this says "ios".
+    if (isIos) config.platform = 'ios';
 
     // Wrapped in the { success, data } envelope every other route uses, so the
     // app can reuse VResponse<T> rather than special-casing this one endpoint.
